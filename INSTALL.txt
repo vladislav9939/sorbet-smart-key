@@ -1,0 +1,24 @@
+SORBET SMART KEY v1.2.0 — установка
+====================================
+
+1. Установите MSCLoader 1.4.2 для My Winter Car.
+2. Полностью закройте игру.
+3. Скопируйте файл MwcSorbetKey.dll в папку:
+   Documents\My Winter Car\Mods
+   (обычно C:\Users\<Имя>\Documents\My Winter Car\Mods)
+4. Запустите игру — мод загрузится автоматически.
+5. Настройки и переназначение клавиш:
+   Настройки MSCLoader -> Mod Settings -> Sorbet Smart Key.
+
+Управление по умолчанию:
+  F4 — достать / убрать брелок
+  F5 — обороты 1500 вкл/выкл (до запуска — включить цель 1500)
+  F6 — запуск; удержание ~0.65 с — заглушить
+  F7 — найти Сорбет (сигнализация StarLine A93 + аварийка)
+
+Порядок: F4 -> F5 (1500 RPM SET) -> F6 (запуск) -> F5 (холостые/1500) -> удержание F6 (стоп).
+
+Файл: MwcSorbetKey.dll (123 904 байта)
+SHA-256: F7E98D42E3928A549981372143981A91555D687BA1EE5F70A4114D0652766B70
+Обзор: https://youtu.be/ODfeh7WA-g0
+GitHub: https://github.com/vladislav9939/sorbet-smart-key
