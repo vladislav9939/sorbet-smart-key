@@ -19,6 +19,6 @@ SORBET SMART KEY v1.2.0 — установка
 Порядок: F4 -> F5 (1500 RPM SET) -> F6 (запуск) -> F5 (холостые/1500) -> удержание F6 (стоп).
 
 Файл: MwcSorbetKey.dll (123 904 байта)
-SHA-256: F7E98D42E3928A549981372143981A91555D687BA1EE5F70A4114D0652766B70
+SHA-256: FD9C466A0174026D71906686C70898744BD76D33A26ED3F85A4D1B6E5E1CC219
 Обзор: https://youtu.be/ODfeh7WA-g0
 GitHub: https://github.com/vladislav9939/sorbet-smart-key

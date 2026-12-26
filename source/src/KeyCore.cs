@@ -303,40 +303,28 @@ namespace MwcSorbetKey
             bool startDown = SorbetKeyMod.KeyStartDown();
             bool findDown = SorbetKeyMod.KeyFindDown();
             bool rpmDown = SorbetKeyMod.KeyRpmDown();
-            if (!keyOut && !seatedInCar)
+            if (startDown)
             {
-                if (startDown || findDown || rpmDown)
-                {
-                    // сначала отдельная клавиша «достать брелок» (по умолчанию Insert)
-                    if (cfg.sound) audio.Deny();
-                }
+                TryStart(false);
+                if (phase != KeyPhase.Off) return;
             }
-            else
+            if (findDown)
             {
-                if (startDown)
-                {
-                    TryStart(false);
-                    if (phase != KeyPhase.Off) return;
-                }
-                if (findDown)
-                {
-                    DoFind();
-                    if (phase != KeyPhase.Off) return;
-                }
-                if (rpmDown)
-                {
-                    // при выключенном двигателе кнопка RPM заранее выбирает целевые обороты:
-                    // с ними двигатель заведётся и сразу встанет на highRpm
-                    rpmTargetArmed = !rpmTargetArmed;
-                    view.PressRpmButton();
-                    view.SetVisual(KeyVisual.Idle, 1f);
-                    if (cfg.sound) audio.Click();
-                    KeyLog.Write("RPM TARGET " + (rpmTargetArmed ? (cfg.highRpm + " armed") : "idle") + " (" + SorbetKeyMod.KeyRpmName() + ")");
-                    hintUntil = now + 3f;
-                }
+                DoFind();
+                if (phase != KeyPhase.Off) return;
+            }
+            if (rpmDown)
+            {
+                // при выключенном двигателе кнопка RPM заранее выбирает целевые обороты:
+                // с ними двигатель заведётся и сразу встанет на highRpm
+                rpmTargetArmed = !rpmTargetArmed;
+                view.PressRpmButton();
+                view.SetVisual(KeyVisual.Idle, 1f);
+                if (cfg.sound) audio.Click();
+                KeyLog.Write("RPM TARGET " + (rpmTargetArmed ? (cfg.highRpm + " armed") : "idle") + " (" + SorbetKeyMod.KeyRpmName() + ")");
+                hintUntil = now + 3f;
             }
 
-            // автостарт при посадке в Сорбет
             bool driving = link.Ready && link.IsPlayerDrivingThisCar(PlayerPosition);
             if (!driving)
             {
@@ -735,43 +723,31 @@ namespace MwcSorbetKey
                 nextRpmLog = Time.unscaledTime + 5f;
                 KeyLog.Write("RPM HIGH rpm=" + link.Rpm.ToString("0") + " target=" + cfg.highRpm + " speed=" + link.Speed.ToString("0.00") + " mode=HOLD");
             }
-            if (!keyOut && !seatedInCar)
+            if (SorbetKeyMod.KeyRpmDown())
             {
-                if (SorbetKeyMod.KeyStartDown() || SorbetKeyMod.KeyRpmDown() || SorbetKeyMod.KeyFindDown())
+                if (rpmHigh) StopHighRpm("button " + SorbetKeyMod.KeyRpmName());
+                else StartHighRpm("button " + SorbetKeyMod.KeyRpmName());
+                view.PressRpmButton();
+            }
+            if (SorbetKeyMod.KeyFindDown())
+            {
+                DoFind();
+            }
+
+            if (SorbetKeyMod.KeyStartHeld())
+            {
+                if (!holdingK) { holdingK = true; holdStart = now; }
+                holdProgress = Mathf.Clamp01((now - holdStart) / cfg.holdToStop);
+                if (holdProgress >= 1f)
                 {
-                    if (cfg.sound) audio.Deny();
+                    StopEngine(false);
+                    return;
                 }
-                holdingK = false;
-                holdProgress = 0f;
             }
             else
             {
-                if (SorbetKeyMod.KeyRpmDown())
-                {
-                    if (rpmHigh) StopHighRpm("button " + SorbetKeyMod.KeyRpmName());
-                    else StartHighRpm("button " + SorbetKeyMod.KeyRpmName());
-                    view.PressRpmButton();
-                }
-                if (SorbetKeyMod.KeyFindDown())
-                {
-                    DoFind();
-                }
-
-                if (SorbetKeyMod.KeyStartHeld())
-                {
-                    if (!holdingK) { holdingK = true; holdStart = now; }
-                    holdProgress = Mathf.Clamp01((now - holdStart) / cfg.holdToStop);
-                    if (holdProgress >= 1f)
-                    {
-                        StopEngine(false);
-                        return;
-                    }
-                }
-                else
-                {
-                    holdingK = false;
-                    holdProgress = 0f;
-                }
+                holdingK = false;
+                holdProgress = 0f;
             }
 
             if (remoteStarted && cfg.autoStopMinutes > 0.01f)
