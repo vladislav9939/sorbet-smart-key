@@ -222,6 +222,14 @@ namespace MwcSorbetKey
             keyMeshSearched = false;
         }
 
+        /// <summary>Сбросить текущую привязку: следующий Find/TickFind заново выберет машину по Filter.</summary>
+        public void Unbind()
+        {
+            Clear();
+            nextFindTime = 0f;
+            nextAutoCheck = 0f;
+        }
+
         static string CarKeyOf(Transform root, Transform dt)
         {
             if (root == null) return null;

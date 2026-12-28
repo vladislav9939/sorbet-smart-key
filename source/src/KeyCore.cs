@@ -162,6 +162,9 @@ namespace MwcSorbetKey
                 ToggleKeyOut(now);
             }
 
+            // отдельная кнопка: переключить машину Sorbet ↔ Corris (не во время запуска/работы двигателя)
+            if (SorbetKeyMod.KeyCarDown()) ToggleCar(now);
+
             switch (phase)
             {
                 case KeyPhase.Off: UpdateOff(now, dt); break;
@@ -919,6 +922,42 @@ namespace MwcSorbetKey
                 cancelResetPending = true;
             }
             Fail(reason);
+        }
+
+        /* ============================== переключение машины ============================== */
+
+        /// <summary>Кнопка «Переключить машину»: Sorbet ↔ Corris; выбор сохраняется в конфиг ("car").</summary>
+        public void ToggleCar(float now)
+        {
+            if (phase != KeyPhase.Off && phase != KeyPhase.Error)
+            {
+                // во время запуска / работы / остановки двигателя не переключаем
+                if (cfg.sound) audio.Deny();
+                return;
+            }
+            if (link == null) link = new SorbetLink();
+            if (link.Ready && link.IsPlayerDrivingThisCar(PlayerPosition)) return; // сидите за рулём — брелок в замке зажигания
+            string target;
+            if (link.Ready) target = link.IsCorris ? "sorbet" : "corris";
+            else target = cfg.car == "corris" ? "sorbet" : "corris";
+            cfg.car = target;
+            cfg.Save();
+            link.Filter = target;
+            link.CanRebind = false;
+            link.Unbind();
+            bool found = link.Find();
+            KeyLog.Write("CAR SWITCH -> " + target + " found=" + found + " (" + SorbetKeyMod.KeyCarName() + ")");
+            if (found)
+            {
+                if (phase == KeyPhase.Error) { phase = KeyPhase.Off; errorMessage = ""; }
+                if (cfg.sound) { audio.Click(); audio.Accept(); }
+                hintUntil = now + 3f;
+                if (keyOut) view.SetVisual(KeyVisual.Idle, 1.5f);
+            }
+            else
+            {
+                Fail(target.ToUpperInvariant() + " не найден");
+            }
         }
 
         /* ============================== поиск / сигналка ============================== */

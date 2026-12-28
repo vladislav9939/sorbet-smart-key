@@ -13,14 +13,15 @@ namespace MwcSorbetKey
         public override string ID { get { return "MwcSorbetKey"; } }
         public override string Name { get { return "Sorbet Smart Key"; } }
         public override string Author { get { return "Vlad"; } }
-        public override string Version { get { return "1.3.0"; } }
-        public override string Description { get { return "Брелок с экраном для Sorbet и Corris Rivett: автозапуск с любой точки карты, обороты 1500 без таймера, сигналка StarLine. Клавиши настраиваются в Mod Settings."; } }
+        public override string Version { get { return "1.3.1"; } }
+        public override string Description { get { return "Брелок с экраном для Sorbet и Corris Rivett: автозапуск с любой точки карты, обороты 1500 без таймера, переключение машины, сигналка StarLine. Клавиши настраиваются в Mod Settings."; } }
         public override Game SupportedGames { get { return Game.MyWinterCar; } }
 
         public static SettingsKeybind KeyFob;
         public static SettingsKeybind KeyRpm;
         public static SettingsKeybind KeyStart;
         public static SettingsKeybind KeyFind;
+        public static SettingsKeybind KeyCar;
 
         public override void ModSetup()
         {
@@ -39,6 +40,7 @@ namespace MwcSorbetKey
             KeyRpm = Keybind.Add("rpm4", "Обороты 1500: поднять / опустить", KeyCode.F5);
             KeyStart = Keybind.Add("start4", "Автозапуск (удержание — заглушить)", KeyCode.F6);
             KeyFind = Keybind.Add("find4", "Найти машину (сигналка + аварийка)", KeyCode.F7);
+            KeyCar = Keybind.Add("car4", "Переключить машину (Sorbet / Corris)", KeyCode.F8);
         }
 
         /* ------------------------------ чтение клавиш (с запасными значениями) ------------------------------ */
@@ -66,6 +68,16 @@ namespace MwcSorbetKey
         public static bool KeyFindDown()
         {
             return KeyFind != null ? KeyFind.GetKeybindDown() : Input.GetKeyDown(KeyCode.F7);
+        }
+
+        public static bool KeyCarDown()
+        {
+            return KeyCar != null ? KeyCar.GetKeybindDown() : Input.GetKeyDown(KeyCode.F8);
+        }
+
+        public static string KeyCarName()
+        {
+            return ShortName(KeyCar != null ? KeyCar.GetKeyValue : KeyCode.F8);
         }
 
         public static string KeyFobName()
