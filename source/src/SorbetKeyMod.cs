@@ -4,7 +4,7 @@ using UnityEngine;
 namespace MwcSorbetKey
 {
     /// <summary>
-    /// Sorbet Smart Key — брелок с экраном для Сорбета (без руки и без HUD).
+    /// Sorbet Smart Key — брелок с экраном для Sorbet и Corris Rivett (без руки и без HUD).
     /// Клавиши регистрируются в MSCLoader и переназначаются в игре:
     /// Настройки MSCLoader → Mod Settings → Sorbet Smart Key.
     /// </summary>
@@ -13,8 +13,8 @@ namespace MwcSorbetKey
         public override string ID { get { return "MwcSorbetKey"; } }
         public override string Name { get { return "Sorbet Smart Key"; } }
         public override string Author { get { return "Vlad"; } }
-        public override string Version { get { return "1.2.0"; } }
-        public override string Description { get { return "Брелок с экраном для Сорбета: автозапуск с любой точки карты, обороты 1500 без таймера, сигналка StarLine. Клавиши настраиваются в Mod Settings."; } }
+        public override string Version { get { return "1.3.0"; } }
+        public override string Description { get { return "Брелок с экраном для Sorbet и Corris Rivett: автозапуск с любой точки карты, обороты 1500 без таймера, сигналка StarLine. Клавиши настраиваются в Mod Settings."; } }
         public override Game SupportedGames { get { return Game.MyWinterCar; } }
 
         public static SettingsKeybind KeyFob;
@@ -38,7 +38,7 @@ namespace MwcSorbetKey
             KeyFob = Keybind.Add("keyFob4", "Достать / убрать брелок", KeyCode.F4);
             KeyRpm = Keybind.Add("rpm4", "Обороты 1500: поднять / опустить", KeyCode.F5);
             KeyStart = Keybind.Add("start4", "Автозапуск (удержание — заглушить)", KeyCode.F6);
-            KeyFind = Keybind.Add("find4", "Найти Сорбет (сигналка + аварийка)", KeyCode.F7);
+            KeyFind = Keybind.Add("find4", "Найти машину (сигналка + аварийка)", KeyCode.F7);
         }
 
         /* ------------------------------ чтение клавиш (с запасными значениями) ------------------------------ */

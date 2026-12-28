@@ -12,6 +12,9 @@ namespace MwcSorbetKey
     /// </summary>
     public class KeyConfig
     {
+        // машина, к которой привязан брелок: auto — ближайшая/та, за рулём которой сидите; sorbet | corris — конкретная
+        public string car = "auto";
+
         // автозапуск
         public float holdToStop = 0.65f;        // удержание клавиши «Автозапуск» для остановки
         public float startTimeout = 10f;        // максимум секунд работы стартера за попытку
@@ -64,6 +67,7 @@ namespace MwcSorbetKey
                     Dictionary<string, object> d = KeyJson.AsObject(KeyJson.Parse(File.ReadAllText(p, Encoding.UTF8)));
                     if (d != null)
                     {
+                        c.car = KeyJson.Str(d, "car", c.car).Trim().ToLowerInvariant();
                         c.holdToStop = KeyJson.Num(d, "holdToStop", c.holdToStop);
                         c.startTimeout = KeyJson.Num(d, "startTimeout", c.startTimeout);
                         c.maxAttempts = KeyJson.Int(d, "maxAttempts", c.maxAttempts);
@@ -102,6 +106,9 @@ namespace MwcSorbetKey
 
         public void Validate()
         {
+            if (car == "сорбет") car = "sorbet";       // на случай кириллицы в конфиге
+            if (car == "коррис" || car == "corris rivett") car = "corris";
+            if (car != "sorbet" && car != "corris") car = "auto";
             if (holdToStop < 0.25f) holdToStop = 0.25f;
             if (holdToStop > 3f) holdToStop = 3f;
             if (startTimeout < 4f) startTimeout = 4f;
@@ -128,6 +135,7 @@ namespace MwcSorbetKey
                 Directory.CreateDirectory(ConfigDir());
                 StringBuilder sb = new StringBuilder();
                 sb.Append("{\n");
+                sb.Append("  \"car\": \"").Append(KeyJson.Esc(car)).Append("\",\n");
                 sb.Append("  \"holdToStop\": ").Append(KeyJson.F(holdToStop)).Append(",\n");
                 sb.Append("  \"startTimeout\": ").Append(KeyJson.F(startTimeout)).Append(",\n");
                 sb.Append("  \"maxAttempts\": ").Append(maxAttempts).Append(",\n");

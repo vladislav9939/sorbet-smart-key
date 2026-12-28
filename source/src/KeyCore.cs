@@ -15,7 +15,7 @@ namespace MwcSorbetKey
     }
 
     /// <summary>
-    /// Ядро мода: дистанционный автозапуск Сорбета с брелока из любой точки карты.
+    /// Ядро мода: дистанционный автозапуск Sorbet / Corris Rivett с брелока из любой точки карты.
     /// Управляет штатным PlayMaker-автоматом стартера (ACC → START → Running → Stall),
     /// анимацией ключа, звуками, HUD и аварийкой.
     /// </summary>
@@ -51,6 +51,8 @@ namespace MwcSorbetKey
         public bool RpmTargetArmed { get { return rpmTargetArmed; } }
         public int HighRpm { get { return cfg != null ? cfg.highRpm : 1500; } }
         public bool KeyOut { get { return keyOut; } }
+        /// <summary>Имя активной машины для экрана: "SORBET" | "CORRIS" | "" (машина ещё не найдена).</summary>
+        public string CarTitle { get { return link != null && link.Ready ? link.CarName : ""; } }
         public float AmbientTemp { get { return link != null && link.Ready ? link.AmbientTemperature : float.NaN; } }
         public float EngineTemp { get { return link != null && link.Ready ? link.EngineTemperature : float.NaN; } }
 
@@ -110,6 +112,7 @@ namespace MwcSorbetKey
             cfg = KeyConfig.Load();
             KeyLog.Clear();
             link = new SorbetLink();
+            link.Filter = cfg.car;
             fx = new HazardFx();
             audio = gameObject.AddComponent<KeyAudio>();
             audio.Init(cfg);
@@ -118,7 +121,7 @@ namespace MwcSorbetKey
             phase = KeyPhase.Off;
             nextLinkLog = Time.time + 2f;
             link.TickFind();
-            KeyLog.Write("loaded. keybinds: fob=" + SorbetKeyMod.KeyFobName() + " start=" + SorbetKeyMod.KeyStartName() + " rpm=" + SorbetKeyMod.KeyRpmName() + " find=" + SorbetKeyMod.KeyFindName() + " highRpm=" + cfg.highRpm + " timeout=" + cfg.startTimeout.ToString("0") + "s attempts=" + cfg.maxAttempts + " retryPause=" + cfg.retryPause.ToString("0.0") + "s debug=" + cfg.debug + " config=" + KeyConfig.ConfigPath());
+            KeyLog.Write("loaded. car=" + cfg.car + " keybinds: fob=" + SorbetKeyMod.KeyFobName() + " start=" + SorbetKeyMod.KeyStartName() + " rpm=" + SorbetKeyMod.KeyRpmName() + " find=" + SorbetKeyMod.KeyFindName() + " highRpm=" + cfg.highRpm + " timeout=" + cfg.startTimeout.ToString("0") + "s attempts=" + cfg.maxAttempts + " retryPause=" + cfg.retryPause.ToString("0.0") + "s debug=" + cfg.debug + " config=" + KeyConfig.ConfigPath());
         }
 
         void Update()
@@ -128,6 +131,8 @@ namespace MwcSorbetKey
             float dt = Time.deltaTime;
 
             if (link == null) return;
+            link.Filter = cfg.car;
+            link.CanRebind = phase == KeyPhase.Off;
             link.TickFind();
             UpdateDerived(now);
             fx.Tick();
@@ -223,7 +228,7 @@ namespace MwcSorbetKey
                 if (Time.time >= nextLinkLog)
                 {
                     nextLinkLog = Time.time + 10f;
-                    if (cfg.debug) Debug.Log("[MwcSorbetKey] Sorbet ещё не найден в сцене...");
+                    if (cfg.debug) Debug.Log("[MwcSorbetKey] Машина ещё не найдена в сцене...");
                 }
             }
         }
@@ -399,10 +404,12 @@ namespace MwcSorbetKey
             if (phase != KeyPhase.Off && phase != KeyPhase.Error) return;
             if (now < cooldownUntil) return;
             if (link == null) link = new SorbetLink();
+            link.Filter = cfg.car;
+            if (cfg.car == "auto") link.RefreshAutoBinding();
             if (!link.Ready) link.Find();
             if (!link.Ready)
             {
-                Fail("Сорбет не найден");
+                Fail("Машина не найдена");
                 return;
             }
             if (link.EngineRunning || link.State == "Running")
@@ -413,7 +420,7 @@ namespace MwcSorbetKey
             }
             if (link.Speed > 1.0f)
             {
-                Fail("Сорбет в движении");
+                Fail(link.CarName + " в движении");
                 return;
             }
             string st = link.State;
@@ -422,7 +429,7 @@ namespace MwcSorbetKey
                 Fail("Зажигание занято");
                 return;
             }
-            if (link.Charge < 80.0f)
+            if (link.Charge < link.MinCharge)
             {
                 Fail("АКБ разряжена");
                 return;
@@ -463,7 +470,7 @@ namespace MwcSorbetKey
             // Повторные нажатия K во время запуска игнорируем: автозапуск не должен срываться.
             if (link == null || !link.Ready)
             {
-                CancelStart("Сорбет не найден");
+                CancelStart("Машина не найдена");
                 return;
             }
             if (link.EngineRunning)
@@ -471,8 +478,16 @@ namespace MwcSorbetKey
                 CompleteStart(now);
                 return;
             }
-            if (now - phaseStart >= 0.56f)
+            float waited = now - phaseStart;
+            // Corris: перед стартером ждём, пока штатный FSM Electrics разрешит запуск (ElectricsOK); максимум 1.6 с
+            if (link.IsCorris && !link.ElectricsOk && waited < 1.6f) return;
+            if (waited >= 0.56f)
             {
+                if (link.IsCorris && !link.ElectricsOk)
+                {
+                    HandleAttemptFailure(DiagnoseStartFailure());
+                    return;
+                }
                 phase = KeyPhase.StartingCrank;
                 phaseStart = now;
                 crankRunSince = -1f;
@@ -486,7 +501,7 @@ namespace MwcSorbetKey
         {
             if (link == null || !link.Ready)
             {
-                CancelStart("Сорбет не найден");
+                CancelStart("Машина не найдена");
                 return;
             }
             float elapsed = now - phaseStart;
@@ -506,7 +521,24 @@ namespace MwcSorbetKey
                 crankRunSince = -1f;
             }
 
-            if (elapsed > 0.75f && (st == "Wait for start" || st == "ACC" || st == "Wait" || st == "ACC off"))
+            if (link.IsCorris)
+            {
+                // характерные отказы Corris (см. FSM STARTERxCorris/Starter)
+                if (st == "Broken starter") { HandleAttemptFailure("Стартер неисправен"); return; }
+                if (st == "No Flywheel") { HandleAttemptFailure("Нет маховика"); return; }
+                // застряли в Electricity OK: АКБ разряжена / клеммы / проводка / нет двигателя
+                if (st == "Electricity OK" && elapsed > 1.0f)
+                {
+                    HandleAttemptFailure(DiagnoseStartFailure());
+                    return;
+                }
+                if (elapsed > 1.0f && (st == "Wait for start" || st == "ACC" || st == "Wait" || st == "ACC off"))
+                {
+                    HandleAttemptFailure(DiagnoseStartFailure());
+                    return;
+                }
+            }
+            else if (elapsed > 0.75f && (st == "Wait for start" || st == "ACC" || st == "Wait" || st == "ACC off"))
             {
                 HandleAttemptFailure(DiagnoseStartFailure());
                 return;
@@ -535,7 +567,8 @@ namespace MwcSorbetKey
                 link.CancelStart();
                 cancelResetPending = true;
             }
-            bool hard = reason == "АКБ разряжена" || reason == "Нет топлива" || reason == "Сорбет не найден";
+            // повторяем только «не схватился» (топливная смесь); остальные причины требуют вмешательства
+            bool hard = reason != "Двигатель не завёлся";
             if (!hard && attempt < cfg.maxAttempts)
             {
                 phase = KeyPhase.RetryWait;
@@ -558,7 +591,7 @@ namespace MwcSorbetKey
         {
             if (link == null || !link.Ready)
             {
-                Fail("Сорбет не найден");
+                Fail("Машина не найдена");
                 return;
             }
             if (link.EngineRunning && link.State == "Running")
@@ -577,7 +610,7 @@ namespace MwcSorbetKey
             if (!resetOk || now < retryAt) return;
 
             // перед повтором ещё раз проверяем АКБ и топливо
-            if (link.Charge < 80.0f) { Fail("АКБ разряжена"); return; }
+            if (link.Charge < link.MinCharge) { Fail("АКБ разряжена"); return; }
             if (link.Fuel >= 0f && link.Fuel < 0.06f) { Fail("Нет топлива"); return; }
 
             attempt++;
@@ -599,8 +632,9 @@ namespace MwcSorbetKey
         {
             if (link != null && link.Ready)
             {
-                if (link.Charge < 80.0f) return "АКБ разряжена";
+                if (link.Charge < link.MinCharge) return "АКБ разряжена";
                 if (link.Fuel >= 0f && link.Fuel < 0.08f) return "Нет топлива";
+                if (link.IsCorris && !link.ElectricsOk) return "Нет питания (проводка/клеммы)";
             }
             return "Двигатель не завёлся";
         }
@@ -898,10 +932,12 @@ namespace MwcSorbetKey
                 return;
             }
             if (link == null) link = new SorbetLink();
+            link.Filter = cfg.car;
+            if (cfg.car == "auto") link.RefreshAutoBinding();
             if (!link.Ready) link.Find();
             if (!link.Ready)
             {
-                Fail("Сорбет не найден");
+                Fail("Машина не найдена");
                 return;
             }
             findUntil = now + 2.1f;

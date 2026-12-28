@@ -403,6 +403,9 @@ namespace MwcSorbetKey
             if (msg.IndexOf("движении", StringComparison.Ordinal) >= 0) return "CAR MOVING";
             if (msg.IndexOf("не найден", StringComparison.Ordinal) >= 0) return "NO SIGNAL";
             if (msg.IndexOf("Зажигание", StringComparison.Ordinal) >= 0) return "IGNITION BUSY";
+            if (msg.IndexOf("питани", StringComparison.Ordinal) >= 0) return "NO POWER";
+            if (msg.IndexOf("тартер", StringComparison.Ordinal) >= 0) return "STARTER FAULT";
+            if (msg.IndexOf("маховик", StringComparison.Ordinal) >= 0) return "NO FLYWHEEL";
             if (msg.IndexOf("отмен", StringComparison.Ordinal) >= 0) return "CANCELLED";
             return "START FAILED";
         }
@@ -441,8 +444,10 @@ namespace MwcSorbetKey
             c.FillRect(0, 22, SW, 2, new Color32(30, 44, 62, 255));
             c.FillRect(0, 156, SW, 4, new Color32(11, 18, 28, 255));
 
-            // шапка: SORBET, батарея, уровень сигнала
-            c.DrawText("SORBET", 8, 4, 2, new Color32(176, 206, 238, 255));
+            // шапка: имя активной машины (SORBET / CORRIS), батарея, уровень сигнала
+            string carName = core != null ? core.CarTitle : "";
+            if (string.IsNullOrEmpty(carName)) carName = "SMART";
+            c.DrawText(carName, 8, 4, 2, new Color32(176, 206, 238, 255));
             Color32 hdrIcon = (v == KeyVisual.Hidden) ? new Color32(120, 80, 76, 255) : accent;
             c.FillRect(196, 7, 24, 10, new Color32(60, 78, 98, 255));
             c.FillRect(198, 9, 20, 6, new Color32(9, 14, 21, 255));
@@ -588,7 +593,9 @@ namespace MwcSorbetKey
                 {
                     accent = new Color32(255, 120, 96, 255);
                     CenterText(c, "OFF", 60, 6, new Color32(150, 82, 74, 255));
-                    CenterText(c, "SORBET SMART KEY", 122, 2, dim);
+                    string foot = core != null ? core.CarTitle : "";
+                    foot = string.IsNullOrEmpty(foot) ? "SMART KEY" : foot + " SMART KEY";
+                    CenterText(c, foot, 122, 2, dim);
                     break;
                 }
             }

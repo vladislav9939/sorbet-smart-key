@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MwcSorbetKey
 {
-    /// <summary>Моргание «аварийкой» вокруг Сорбета при поиске/запуске/остановке.</summary>
+    /// <summary>Моргание «аварийкой» вокруг машины при поиске/запуске/остановке.</summary>
     public class HazardFx
     {
         Transform car;
@@ -71,13 +71,38 @@ namespace MwcSorbetKey
             mat.color = col;
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", col);
 
-            Vector3[] pos = new Vector3[]
+            // углы кузова в локальных координатах машины: для Sorbet — выверенные позиции,
+            // для Corris Rivett (и других) — по габаритам рендереров, чтобы огни попали на кузов
+            Vector3[] pos;
+            Vector3 glowLocal = new Vector3(0f, 0.45f, -1.7f);
+            if (targetCar.name.ToUpperInvariant().Contains("CORRIS") && TryLocalBounds(targetCar, out localBounds))
             {
-                new Vector3(-0.69f, 0.28f, 1.88f),
-                new Vector3( 0.69f, 0.28f, 1.88f),
-                new Vector3(-0.63f, 0.34f, -2.20f),
-                new Vector3( 0.63f, 0.34f, -2.20f)
-            };
+                Vector3 c = localBounds.center;
+                Vector3 e = localBounds.extents;
+                float lx = e.x * 0.86f;
+                float fy = c.y + e.y * 0.05f;
+                float ry = c.y + e.y * 0.12f;
+                float fz = c.z + e.z * 0.92f;
+                float rz = c.z - e.z * 0.92f;
+                pos = new Vector3[]
+                {
+                    new Vector3(c.x - lx, fy, fz),
+                    new Vector3(c.x + lx, fy, fz),
+                    new Vector3(c.x - lx, ry, rz),
+                    new Vector3(c.x + lx, ry, rz)
+                };
+                glowLocal = new Vector3(c.x, ry + 0.15f, c.z - e.z * 0.7f);
+            }
+            else
+            {
+                pos = new Vector3[]
+                {
+                    new Vector3(-0.69f, 0.28f, 1.88f),
+                    new Vector3( 0.69f, 0.28f, 1.88f),
+                    new Vector3(-0.63f, 0.34f, -2.20f),
+                    new Vector3( 0.63f, 0.34f, -2.20f)
+                };
+            }
             lamps = new GameObject[pos.Length];
             for (int i = 0; i < pos.Length; i++)
             {
@@ -102,7 +127,7 @@ namespace MwcSorbetKey
 
             GameObject gl = new GameObject("HazardGlow");
             gl.transform.parent = root.transform;
-            gl.transform.localPosition = new Vector3(0f, 0.45f, -1.7f);
+            gl.transform.localPosition = glowLocal;
             glow = gl.AddComponent<Light>();
             glow.type = LightType.Point;
             glow.color = new Color(1f, 0.55f, 0.12f);
@@ -112,6 +137,36 @@ namespace MwcSorbetKey
             glow.enabled = false;
 
             root.SetActive(false);
+        }
+
+        Bounds localBounds;
+
+        /// <summary>Габариты кузова в локальных координатах машины (по включённым рендерерам).</summary>
+        static bool TryLocalBounds(Transform car, out Bounds lb)
+        {
+            lb = new Bounds();
+            bool has = false;
+            Renderer[] rs;
+            try { rs = car.GetComponentsInChildren<Renderer>(false); }
+            catch { return false; }
+            if (rs == null) return false;
+            for (int i = 0; i < rs.Length; i++)
+            {
+                Renderer r = rs[i];
+                if (r == null || !r.enabled) continue;
+                if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                Bounds b = r.bounds;
+                if (b.size.x <= 0.01f && b.size.y <= 0.01f && b.size.z <= 0.01f) continue;
+                Vector3 mn = b.min, mx = b.max;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 w = new Vector3((k & 1) == 0 ? mn.x : mx.x, (k & 2) == 0 ? mn.y : mx.y, (k & 4) == 0 ? mn.z : mx.z);
+                    Vector3 l = car.InverseTransformPoint(w);
+                    if (!has) { lb = new Bounds(l, Vector3.zero); has = true; }
+                    else lb.Encapsulate(l);
+                }
+            }
+            return has && lb.size.x > 0.5f && lb.size.z > 1.0f && lb.size.z < 12f && lb.size.x < 5f;
         }
     }
 }
