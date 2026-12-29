@@ -478,9 +478,30 @@ namespace MwcSorbetKey
                 {
                     accent = new Color32(120, 190, 255, 255);
                     bool armed = core != null && core.RpmTargetArmed;
+                    bool heat = core != null && core.HeaterOn;
+                    if (heat)
+                    {
+                        // подогрев Webasto: плавно греем двигатель без запуска
+                        accent = orange;
+                        CenterText(c, "HEATER", 51, 5, orange);
+                        float tgt = core != null ? core.HeaterTarget : 60f;
+                        string sub = "ENG " + FmtTemp(eng) + " > " + Mathf.RoundToInt(tgt) + "°C";
+                        if (c.TextWidth(sub, 2) > SW - 20) sub = FmtTemp(eng) + " > " + Mathf.RoundToInt(tgt) + "°C";
+                        CenterText(c, sub, 93, 2, white);
+                        c.FillRect(16, 116, 224, 8, new Color32(24, 34, 48, 255));
+                        float p = 0f;
+                        if (!float.IsNaN(eng) && !float.IsInfinity(eng))
+                            p = Mathf.Clamp01((eng + 30f) / Mathf.Max(1f, tgt + 30f));
+                        c.FillRect(16, 116, Mathf.Clamp(Mathf.RoundToInt(224f * p), 6, 224), 8, orange);
+                        string lkH = "HEAT " + SorbetKeyMod.KeyHeatName();
+                        string rkH = Mathf.RoundToInt(tgt) + "°C";
+                        c.DrawText(lkH, 16, 140, 2, dim);
+                        c.DrawText(rkH, SW - 12 - c.TextWidth(rkH, 2), 140, 2, amber);
+                        break;
+                    }
                     CenterText(c, "READY", 51, 5, accent);
-                    string sub = armed ? (cfg.highRpm + " RPM SET") : "ENGINE OFF";
-                    CenterText(c, sub, 93, 2, armed ? amber : dim);
+                    string sub2 = armed ? (cfg.highRpm + " RPM SET") : "ENGINE OFF";
+                    CenterText(c, sub2, 93, 2, armed ? amber : dim);
                     c.FillRect(16, 116, 224, 8, new Color32(24, 34, 48, 255));
                     if (armed) c.FillRect(16, 116, 224, 8, amber);
                     else c.FillRect(16, 116, 34, 8, accent);

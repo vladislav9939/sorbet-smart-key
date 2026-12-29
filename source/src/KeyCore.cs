@@ -55,6 +55,9 @@ namespace MwcSorbetKey
         public string CarTitle { get { return link != null && link.Ready ? link.CarName : ""; } }
         public float AmbientTemp { get { return link != null && link.Ready ? link.AmbientTemperature : float.NaN; } }
         public float EngineTemp { get { return link != null && link.Ready ? link.EngineTemperature : float.NaN; } }
+        /// <summary>Подогрев двигателя без запуска (Webasto) включён.</summary>
+        public bool HeaterOn { get { return heaterOn; } }
+        public float HeaterTarget { get { return cfg != null ? cfg.heaterTargetTemp : 60f; } }
 
         public Color RunAccent
         {
@@ -89,6 +92,9 @@ namespace MwcSorbetKey
         float retryAt;
         bool rpmHigh;
         bool rpmTargetArmed;
+        bool heaterOn;
+        Transform heaterCar;
+        float nextHeaterLog;
         bool keyOut;
         bool seatedInCar;
         float lastFobToggleAt = -10f;
@@ -164,6 +170,9 @@ namespace MwcSorbetKey
 
             // отдельная кнопка: переключить машину Sorbet ↔ Corris (не во время запуска/работы двигателя)
             if (SorbetKeyMod.KeyCarDown()) ToggleCar(now);
+
+            // отдельная кнопка: подогрев двигателя без запуска (Webasto)
+            if (SorbetKeyMod.KeyHeatDown()) ToggleHeater(now);
 
             switch (phase)
             {
@@ -443,6 +452,7 @@ namespace MwcSorbetKey
                 return;
             }
 
+            if (heaterOn) StopHeater("engine start", now, false);
             cancelResetPending = false;
             crankRunSince = -1f;
             stallSince = -1f;
@@ -715,9 +725,118 @@ namespace MwcSorbetKey
         /// <summary>Держим 1500 об/мин после всех Update-скриптов, включая AxisCarController.</summary>
         void LateUpdate()
         {
-            if (!rpmHigh || cfg == null || link == null || !link.Ready) return;
-            if (phase != KeyPhase.Running || !link.EngineRunning) return;
-            link.ForceWarmupRpm(cfg.highRpm);
+            if (cfg == null || link == null) return;
+            if (rpmHigh && link.Ready && phase == KeyPhase.Running && link.EngineRunning)
+                link.ForceWarmupRpm(cfg.highRpm);
+            TickHeater();
+        }
+
+        /* ============================== подогрев двигателя (Webasto) ============================== */
+
+        /// <summary>
+        /// Кнопка «Подогрев двигателя»: греет двигатель без запуска — плавно поднимает
+        /// штатную температуру (OperatingTemp / EngineTemp) до heaterTargetTemp.
+        /// </summary>
+        public void ToggleHeater(float now)
+        {
+            if (heaterOn)
+            {
+                StopHeater("button " + SorbetKeyMod.KeyHeatName(), now, true);
+                return;
+            }
+            if (phase != KeyPhase.Off && phase != KeyPhase.Error)
+            {
+                if (cfg.sound) audio.Deny();
+                return;
+            }
+            if (link == null) link = new SorbetLink();
+            link.Filter = cfg.car;
+            if (cfg.car == "auto") link.RefreshAutoBinding();
+            if (!link.Ready) link.Find();
+            if (!link.Ready)
+            {
+                Fail("Машина не найдена");
+                return;
+            }
+            if (link.EngineRunning || link.State == "Running")
+            {
+                if (cfg.sound) audio.Deny();
+                return;
+            }
+            if (link.IsPlayerDrivingThisCar(PlayerPosition))
+            {
+                if (cfg.sound) audio.Deny();
+                return;
+            }
+            if (!link.HasEngineTemp)
+            {
+                Fail("Нет датчика температуры");
+                return;
+            }
+            if (link.Speed > 1.0f)
+            {
+                Fail(link.CarName + " в движении");
+                return;
+            }
+            float cur = link.EngineTemperature;
+            if (!float.IsNaN(cur) && !float.IsInfinity(cur) && cur >= cfg.heaterTargetTemp)
+            {
+                Fail("Двигатель уже тёплый");
+                return;
+            }
+
+            heaterOn = true;
+            heaterCar = link.Car;
+            nextHeaterLog = Time.unscaledTime + 1.5f;
+            if (phase == KeyPhase.Error) { phase = KeyPhase.Off; errorMessage = ""; }
+            if (cfg.sound) { audio.Click(); audio.Accept(); }
+            hintUntil = now + 4f;
+            if (keyOut && !seatedInCar) view.SetVisual(KeyVisual.Idle, 86400f);
+            KeyLog.Write("HEATER ON target=" + cfg.heaterTargetTemp.ToString("0") + "C rate=" + cfg.heaterRate.ToString("0.00") + "/s temp=" + (float.IsNaN(cur) ? "n/a" : cur.ToString("0.0")) + " car=" + link.CarName + " (" + SorbetKeyMod.KeyHeatName() + ")");
+        }
+
+        void StopHeater(string reason, float now, bool manual)
+        {
+            if (!heaterOn) return;
+            heaterOn = false;
+            heaterCar = null;
+            float endTemp = (link != null && link.Ready && link.HasEngineTemp) ? link.EngineTemperature : float.NaN;
+            KeyLog.Write("HEATER OFF (" + reason + ") temp=" + (float.IsNaN(endTemp) ? "n/a" : endTemp.ToString("0.0")) + "C");
+            if (manual && cfg.sound) audio.Click();
+            if (keyOut && !seatedInCar && phase == KeyPhase.Off && view != null) view.SetVisual(KeyVisual.Idle, 1.8f);
+        }
+
+        /// <summary>Нагрев в LateUpdate — после игровых FSM, чтобы охлаждение не съедало прибавку.</summary>
+        void TickHeater()
+        {
+            if (!heaterOn) return;
+            if (link == null || !link.Ready || link.Car != heaterCar)
+            {
+                StopHeater("lost", Time.time, false);
+                return;
+            }
+            if (link.EngineRunning || link.State == "Running")
+            {
+                StopHeater("engine running", Time.time, false);
+                return;
+            }
+            if (!link.HasEngineTemp) return;
+            float cur = link.EngineTemperature;
+            if (float.IsNaN(cur) || float.IsInfinity(cur)) return;
+            float target = cfg.heaterTargetTemp;
+            if (cur >= target)
+            {
+                StopHeater("target " + target.ToString("0") + "C reached", Time.time, false);
+                return;
+            }
+            float dt = Mathf.Min(Time.deltaTime, 0.1f);
+            float next = Mathf.Min(target, cur + cfg.heaterRate * dt);
+            link.SetEngineTemperature(next);
+            if (cfg.debug && Time.unscaledTime >= nextHeaterLog)
+            {
+                nextHeaterLog = Time.unscaledTime + 3f;
+                KeyLog.Write("HEATER temp=" + cur.ToString("0.0") + " -> " + next.ToString("0.0") + " target=" + target.ToString("0") + " rate=" + cfg.heaterRate.ToString("0.00") + "/s");
+            }
         }
 
         void UpdateRunning(float now, float dt)
@@ -937,6 +1056,7 @@ namespace MwcSorbetKey
             }
             if (link == null) link = new SorbetLink();
             if (link.Ready && link.IsPlayerDrivingThisCar(PlayerPosition)) return; // сидите за рулём — брелок в замке зажигания
+            if (heaterOn) StopHeater("car switch", now, false);
             string target;
             if (link.Ready) target = link.IsCorris ? "sorbet" : "corris";
             else target = cfg.car == "corris" ? "sorbet" : "corris";

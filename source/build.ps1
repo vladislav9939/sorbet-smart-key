@@ -101,4 +101,4 @@ if (!$NoInstall) {
 }
 
 Write-Host ""
-Write-Host "Клавиши по умолчанию (переназначаются в игре: Настройки MSCLoader -> Mod Settings -> Sorbet Smart Key): F4 — достать/убрать брелок; F5 — обороты 1500 вкл/выкл; F6 — запуск (удержание — заглушить); F7 — найти Сорбет." -ForegroundColor Cyan
+Write-Host "Клавиши по умолчанию (переназначаются в игре: Настройки MSCLoader -> Mod Settings -> Sorbet Smart Key): F4 — достать/убрать брелок; F5 — обороты 1500 вкл/выкл; F6 — запуск (удержание — заглушить); F7 — найти машину; F8 — переключить машину; F9 — подогрев двигателя (Webasto)." -ForegroundColor Cyan

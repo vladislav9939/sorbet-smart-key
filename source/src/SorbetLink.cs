@@ -107,6 +107,19 @@ namespace MwcSorbetKey
             get { return fEngineTemp != null ? fEngineTemp.Value : float.NaN; }
         }
 
+        /// <summary>Есть ли переменная температуры двигателя (нужна для подогрева Webasto).</summary>
+        public bool HasEngineTemp
+        {
+            get { return fEngineTemp != null; }
+        }
+
+        /// <summary>Задать температуру двигателя (подогрев Webasto): пишем в ту же переменную, которую читает игра.</summary>
+        public void SetEngineTemperature(float temp)
+        {
+            if (fEngineTemp == null) return;
+            try { fEngineTemp.Value = temp; } catch { }
+        }
+
         public float Fuel
         {
             get

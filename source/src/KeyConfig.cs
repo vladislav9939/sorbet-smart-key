@@ -24,6 +24,10 @@ namespace MwcSorbetKey
         // повышенные обороты (кнопка RPM, без таймера)
         public int highRpm = 1500;
 
+        // подогрев двигателя без запуска (Webasto): целевая температура и скорость нагрева, °C/с
+        public float heaterTargetTemp = 60f;
+        public float heaterRate = 0.5f;
+
         // автоматические режимы (по умолчанию выключены)
         public float autoStopMinutes = 0f;      // 0 = не глушить по таймеру
         public bool autoStartOnSeat = false;
@@ -73,6 +77,8 @@ namespace MwcSorbetKey
                         c.maxAttempts = KeyJson.Int(d, "maxAttempts", c.maxAttempts);
                         c.retryPause = KeyJson.Num(d, "retryPause", c.retryPause);
                         c.highRpm = KeyJson.Int(d, "highRpm", c.highRpm);
+                        c.heaterTargetTemp = KeyJson.Num(d, "heaterTargetTemp", c.heaterTargetTemp);
+                        c.heaterRate = KeyJson.Num(d, "heaterRate", c.heaterRate);
                         c.autoStopMinutes = KeyJson.Num(d, "autoStopMinutes", c.autoStopMinutes);
                         c.autoStartOnSeat = KeyJson.Bool(d, "autoStartOnSeat", c.autoStartOnSeat);
                         c.autoStartOnApproach = KeyJson.Bool(d, "autoStartOnApproach", c.autoStartOnApproach);
@@ -119,6 +125,10 @@ namespace MwcSorbetKey
             if (retryPause > 3f) retryPause = 3f;
             if (highRpm < 800) highRpm = 800;
             if (highRpm > 3500) highRpm = 3500;
+            if (heaterTargetTemp < 20f) heaterTargetTemp = 20f;
+            if (heaterTargetTemp > 95f) heaterTargetTemp = 95f;
+            if (heaterRate < 0.05f) heaterRate = 0.05f;
+            if (heaterRate > 5f) heaterRate = 5f;
             if (autoStopMinutes < 0f) autoStopMinutes = 0f;
             if (approachRange < 1f) approachRange = 1f;
             if (volume < 0f) volume = 0f;
@@ -141,6 +151,8 @@ namespace MwcSorbetKey
                 sb.Append("  \"maxAttempts\": ").Append(maxAttempts).Append(",\n");
                 sb.Append("  \"retryPause\": ").Append(KeyJson.F(retryPause)).Append(",\n");
                 sb.Append("  \"highRpm\": ").Append(highRpm).Append(",\n");
+                sb.Append("  \"heaterTargetTemp\": ").Append(KeyJson.F(heaterTargetTemp)).Append(",\n");
+                sb.Append("  \"heaterRate\": ").Append(KeyJson.F(heaterRate)).Append(",\n");
                 sb.Append("  \"autoStopMinutes\": ").Append(KeyJson.F(autoStopMinutes)).Append(",\n");
                 sb.Append("  \"autoStartOnSeat\": ").Append(autoStartOnSeat ? "true" : "false").Append(",\n");
                 sb.Append("  \"autoStartOnApproach\": ").Append(autoStartOnApproach ? "true" : "false").Append(",\n");

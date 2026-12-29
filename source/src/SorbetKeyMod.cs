@@ -13,8 +13,8 @@ namespace MwcSorbetKey
         public override string ID { get { return "MwcSorbetKey"; } }
         public override string Name { get { return "Sorbet Smart Key"; } }
         public override string Author { get { return "Vlad"; } }
-        public override string Version { get { return "1.3.1"; } }
-        public override string Description { get { return "Брелок с экраном для Sorbet и Corris Rivett: автозапуск с любой точки карты, обороты 1500 без таймера, переключение машины, сигналка StarLine. Клавиши настраиваются в Mod Settings."; } }
+        public override string Version { get { return "1.3.2"; } }
+        public override string Description { get { return "Брелок с экраном для Sorbet и Corris Rivett: автозапуск с любой точки карты, обороты 1500 без таймера, подогрев двигателя (Webasto), переключение машины, сигналка StarLine. Клавиши настраиваются в Mod Settings."; } }
         public override Game SupportedGames { get { return Game.MyWinterCar; } }
 
         public static SettingsKeybind KeyFob;
@@ -22,6 +22,7 @@ namespace MwcSorbetKey
         public static SettingsKeybind KeyStart;
         public static SettingsKeybind KeyFind;
         public static SettingsKeybind KeyCar;
+        public static SettingsKeybind KeyHeat;
 
         public override void ModSetup()
         {
@@ -41,6 +42,7 @@ namespace MwcSorbetKey
             KeyStart = Keybind.Add("start4", "Автозапуск (удержание — заглушить)", KeyCode.F6);
             KeyFind = Keybind.Add("find4", "Найти машину (сигналка + аварийка)", KeyCode.F7);
             KeyCar = Keybind.Add("car4", "Переключить машину (Sorbet / Corris)", KeyCode.F8);
+            KeyHeat = Keybind.Add("heat4", "Подогрев двигателя (Webasto): вкл / выкл", KeyCode.F9);
         }
 
         /* ------------------------------ чтение клавиш (с запасными значениями) ------------------------------ */
@@ -78,6 +80,16 @@ namespace MwcSorbetKey
         public static string KeyCarName()
         {
             return ShortName(KeyCar != null ? KeyCar.GetKeyValue : KeyCode.F8);
+        }
+
+        public static bool KeyHeatDown()
+        {
+            return KeyHeat != null ? KeyHeat.GetKeybindDown() : Input.GetKeyDown(KeyCode.F9);
+        }
+
+        public static string KeyHeatName()
+        {
+            return ShortName(KeyHeat != null ? KeyHeat.GetKeyValue : KeyCode.F9);
         }
 
         public static string KeyFobName()
